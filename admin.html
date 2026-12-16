@@ -937,9 +937,56 @@ function renderServiceMgmt(names,avMap){
    '<div class="full-row"><label>Ảnh đại diện (chỉ cần khi tạo dịch vụ hoàn toàn mới)</label><input id="svcNewAvatar" type="file" accept="image/*"></div>'+
   '</div><div class="svc-hint">Nếu tên dịch vụ đã có sẵn, hệ thống sẽ thêm gói mới vào đúng dịch vụ đó. Nếu là tên hoàn toàn mới, một dịch vụ mới sẽ xuất hiện trên web shop kèm ảnh bạn chọn (nếu có).</div></div>'+
   '<div class="svc-card"><h3>🖼️ Ảnh đại diện dịch vụ</h3><div class="avatar-grid">'+avatarGrid+'</div></div>'+
-  '<div class="svc-card"><h3>💰 Toàn bộ giá dịch vụ</h3><div class="table-wrap"><table class="table"><tr><th>Dịch vụ</th><th>Gói</th><th>Giá</th><th>Nguồn</th><th>Thao tác</th></tr>'+
-   svcRowsCache.map((r,i)=>`<tr><td>${esc(r.service)}</td><td>${esc(r.package)}</td><td><b class="money">${money(r.price)}</b></td><td><span class="badge b-${r.origin}">${r.origin==='custom'?'Tuỳ chỉnh':'Có sẵn'}</span></td><td><button class="btn blue" onclick="editServicePrice(${i})">✏️ Sửa giá</button>${r.origin==='custom'?`<button class="btn red" onclick="deleteCustomPackage(${i})">🗑️ Xoá</button>`:''}</td></tr>`).join('')+
+  bulkCard(names)+
+  '<div class="svc-card"><h3>💰 Toàn bộ giá dịch vụ</h3><input id="svcSearch" class="search-input" type="search" autocomplete="off" placeholder="🔍 Tìm gói hoặc dịch vụ..." oninput="svcFilter()" style="margin-bottom:10px"><div id="svcCount" class="svc-hint" style="margin:0 0 8px"></div><div class="table-wrap"><table class="table" id="svcTable"><tr><th>Dịch vụ</th><th>Gói</th><th>Giá</th><th>Nguồn</th><th>Thao tác</th></tr>'+
+   svcRowsCache.map((r,i)=>`<tr data-q="${esc((r.service+' '+r.package).toLowerCase())}"><td>${esc(r.service)}</td><td>${esc(r.package)}</td><td><b class="money">${money(r.price)}</b></td><td><span class="badge b-${r.origin}">${r.origin==='custom'?'Tuỳ chỉnh':'Có sẵn'}</span></td><td><button class="btn blue" onclick="editServicePrice(${i})">✏️ Sửa giá</button>${r.origin==='custom'?`<button class="btn red" onclick="deleteCustomPackage(${i})">🗑️ Xoá</button>`:''}</td></tr>`).join('')+
   '</table></div></div>';
+ svcFilter();
+}
+function normQ(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')}
+function svcFilter(){
+ const i=document.getElementById('svcSearch'),tb=document.getElementById('svcTable');if(!tb)return;
+ const q=normQ(i?i.value:'').trim().split(/\s+/).filter(Boolean);let n=0,tot=0;
+ tb.querySelectorAll('tr[data-q]').forEach(tr=>{tot++;const h=normQ(tr.dataset.q);const ok=q.every(w=>h.includes(w));tr.style.display=ok?'':'none';if(ok)n++});
+ const c=document.getElementById('svcCount');if(c)c.textContent=q.length?('Tìm thấy '+n+'/'+tot+' gói'):('Tổng '+tot+' gói')
+}
+function bulkCard(names){
+ const byType=TYPE_OPTS.map(([k,l])=>'<option value="t:'+k+'">Tất cả '+l+'</option>').join('');
+ const bySvc=names.map(n=>'<option value="s:'+esc(n)+'">'+esc(n)+'</option>').join('');
+ return '<div class="svc-card"><h3>📈 Tăng / giảm giá hàng loạt theo %</h3><div class="svc-form">'+
+  '<div><label>Áp dụng cho</label><select id="bkScope" class="search-input" style="margin:0"><option value="all">Tất cả dịch vụ &amp; vật phẩm</option>'+byType+'<option value="f">Các gói đang lọc ở ô tìm kiếm bên dưới</option><optgroup label="Từng dịch vụ">'+bySvc+'</optgroup></select></div>'+
+  '<div><label>Phần trăm (+ tăng, − giảm)</label><input id="bkPct" class="search-input" type="number" step="0.1" placeholder="Ví dụ: 10 hoặc -5"></div>'+
+  '<div><label>Làm tròn giá</label><select id="bkRound" class="search-input" style="margin:0"><option value="1">Không làm tròn</option><option value="100">Làm tròn 100đ</option><option value="500">Làm tròn 500đ</option><option value="1000" selected>Làm tròn 1.000đ</option></select></div>'+
+  '<div><button class="btn blue" style="width:100%;padding:13px" onclick="bulkPreview()">👁️ Xem trước</button></div>'+
+  '</div><div id="bkOut"></div><div class="svc-hint">Bấm "Xem trước" để thấy giá cũ → giá mới của từng gói, kiểm tra rồi mới bấm Áp dụng. Giá không bao giờ xuống dưới 1.000đ.</div></div>'
+}
+let bkPlan=[];
+function bulkPreview(){
+ const out=document.getElementById('bkOut');
+ const pct=Number(document.getElementById('bkPct').value);
+ if(!document.getElementById('bkPct').value.trim()||!Number.isFinite(pct)||pct===0)return alert('Nhập số % khác 0 (ví dụ 10 hoặc -5)');
+ if(pct<=-90||pct>1000)return alert('% không hợp lệ');
+ const sc=document.getElementById('bkScope').value,step=Number(document.getElementById('bkRound').value)||1;
+ let rows=svcRowsCache.map((r,i)=>({...r,i}));
+ if(sc.startsWith('t:'))rows=rows.filter(r=>typeFor(r.service)===sc.slice(2));
+ else if(sc.startsWith('s:'))rows=rows.filter(r=>r.service===sc.slice(2));
+ else if(sc==='f'){const q=normQ((document.getElementById('svcSearch')||{value:''}).value).trim().split(/\s+/).filter(Boolean);rows=rows.filter(r=>{const h=normQ(r.service+' '+r.package);return q.every(w=>h.includes(w))})}
+ bkPlan=rows.map(r=>{let n=r.price*(1+pct/100);n=Math.round(n/step)*step;if(n<1000)n=1000;return {...r,nw:Math.round(n)}}).filter(r=>r.nw!==r.price);
+ if(!bkPlan.length){out.innerHTML='<div class="notice" style="margin-top:10px">Không có gói nào thay đổi giá.</div>';return}
+ out.innerHTML='<div style="margin:12px 0 6px"><b>'+bkPlan.length+' gói sẽ đổi giá ('+(pct>0?'+':'')+pct+'%)</b></div><div class="table-wrap" style="max-height:300px;overflow:auto"><table class="table"><tr><th>Dịch vụ</th><th>Gói</th><th>Giá cũ</th><th>Giá mới</th></tr>'+bkPlan.map(r=>'<tr><td>'+esc(r.service)+'</td><td>'+esc(r.package)+'</td><td>'+money(r.price)+'</td><td><b class="money">'+money(r.nw)+'</b></td></tr>').join('')+'</table></div><button class="btn green" id="bkGo" style="margin-top:10px;padding:12px 18px" onclick="bulkApply()">✅ Áp dụng '+bkPlan.length+' gói</button>'
+}
+async function bulkApply(){
+ if(svcBusy||!bkPlan.length)return;
+ if(!confirm('Đổi giá '+bkPlan.length+' gói theo bản xem trước? Giá mới sẽ hiện ngay trên shop.'))return;
+ svcBusy=true;const b=document.getElementById('bkGo');let ok=0,fail=[];
+ for(const r of bkPlan){
+  if(b)b.textContent='Đang lưu '+(ok+fail.length+1)+'/'+bkPlan.length+'...';
+  try{await rpc('admin_set_service_price',{p_service:r.service,p_package:r.package,p_price:r.nw,p_new:r.origin==='custom'});ok++}
+  catch(e){fail.push(r.service+' - '+r.package)}
+ }
+ svcBusy=false;bkPlan=[];
+ await loadServiceMgmt();
+ alert('✅ Đã đổi giá '+ok+' gói.'+(fail.length?'\n❌ Lỗi '+fail.length+' gói:\n'+fail.slice(0,10).join('\n'):''))
 }
 async function addNewPackage(){
  if(svcBusy)return;
