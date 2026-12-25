@@ -4641,4 +4641,28 @@ html body.atl #svDdList .tv-pack.on:not(#_){border-color:#1d6fe8!important;backg
 #svDdList .tv-pack:not(.on) .tv-ck path{display:none}
 #svDdList .tv-pack.on .tv-ck{color:#1d6fe8}
 </style>
+<style id="v6">
+html body .atl-hero:not(#_):not(#_){display:none!important}
+html body.atl #services .sc-media:not(#_):not(#_),html body.atl #services .sc-media img:not(#_):not(#_){aspect-ratio:16/9!important}
+html body.atl #services .sc-body:not(#_):not(#_):not(#_){padding-top:12px!important;padding-bottom:14px!important}
+.login-result-box:not(#_):not(#_){position:relative;width:min(380px,calc(100vw - 32px));padding:34px 26px 26px!important;border-radius:24px!important;border:2px solid #7dd3fc!important;background:linear-gradient(150deg,#0b2f70,#1d4ed8 55%,#6d28d9)!important;box-shadow:0 0 50px #3b82f6aa,0 30px 60px #0207}
+.login-result-box .login-result-text:not(#_),.login-result-box .login-result-subtitle:not(#_){color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}
+.login-result-box .login-result-text{font-size:22px!important;font-weight:800}
+.login-result-box .login-success-icon:not(#_){width:84px;height:84px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;background:#fff!important;color:#16a34a!important;-webkit-text-fill-color:#16a34a!important;animation:lrRing 1.2s ease-out infinite!important}
+.login-result-box .login-result-timer:not(#_){background:#fff3!important;border-radius:9px;overflow:hidden}
+.login-result-box .login-result-timer-bar:not(#_){background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6)!important}
+.show .login-result-box{animation:lrPop .6s cubic-bezier(.2,1.6,.4,1)}
+.show .login-result-box:not(:has(.login-error-icon))::before{content:"";position:absolute;left:50%;top:76px;width:8px;height:8px;border-radius:2px;opacity:0;box-shadow:-190px -90px #facc15,180px -110px #f472b6,-150px 70px #22d3ee,200px 60px #a78bfa,-60px -150px #4ade80,80px -160px #fb923c,-220px 0 #f472b6,230px -20px #facc15,-100px 180px #fb923c,120px 190px #4ade80;animation:lrBurst 1.3s ease-out .15s}
+.login-result-box:has(.login-error-icon):not(#_):not(#_){background:linear-gradient(150deg,#7f1d1d,#b91c1c)!important;border-color:#fca5a5!important;box-shadow:0 0 40px #ef444488}
+@keyframes lrPop{from{transform:scale(.5) translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes lrRing{from{box-shadow:0 0 0 0 #4ade80cc}to{box-shadow:0 0 0 22px #4ade8000}}
+@keyframes lrBurst{0%{transform:scale(.1);opacity:1}100%{transform:scale(1.15) rotate(25deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.login-result-box,.login-result-box *,.login-result-box::before{animation:none!important}}
+html body :is(.sh-nav a.on,.sh-tab a.on):not(#_):not(#_){color:#fff!important;-webkit-text-fill-color:#fff!important}
+</style>
+<script>
+(function(){var h=document.querySelector('header.top'),m=document.querySelector('main.wrap');if(!h||!m)return;
+function fit(){var n=h.offsetHeight;m.style.setProperty('padding-top',(n+14)+'px','important');document.documentElement.style.scrollPaddingTop=(n+10)+'px'}
+if(window.ResizeObserver)new ResizeObserver(fit).observe(h);addEventListener('resize',fit);fit()})();
+</script>
 </body></html>
