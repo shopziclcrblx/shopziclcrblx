@@ -1019,7 +1019,7 @@ function renderServiceMgmt(names,avMap){
      ?'<button class="up-btn" style="margin-top:6px;color:var(--emerald);border-color:rgba(52,211,153,.4)" onclick="unhideService('+jsStr(svc)+')">👁️ Hiện lại</button>'
      :'<button class="up-btn" style="margin-top:6px;color:var(--rose);border-color:rgba(251,113,133,.4)" onclick="hideService('+jsStr(svc)+')">🚫 Ẩn dịch vụ</button>')
    :'<button class="up-btn" style="margin-top:6px;color:var(--rose);border-color:rgba(251,113,133,.4)" onclick="deleteService('+jsStr(svc)+')">🗑️ Xoá dịch vụ</button>';
-  return '<div class="avatar-item">'+(src?'<img src="'+src+'">':'<div style="height:80px;border-radius:10px;background:#f3f4f6;margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px">Chưa có ảnh</div>')+'<div class="name">'+esc(svc)+(isHidden?' <span class="badge b-cancelled">Đang ẩn</span>':'')+'</div>'+needSummary(svc)+'<label class="up-btn">📤 Đổi ảnh<input type="file" accept="image/*" onchange="uploadAvatar(this,'+jsStr(svc)+')"></label><button class="up-btn" style="margin-top:6px;color:var(--cyan);border-color:rgba(34,211,238,.4)" onclick="openFieldsModal('+jsStr(svc)+')">⚙️ Thông tin cần nhập</button>'+delBtn+'</div>';
+  return '<div class="avatar-item">'+(src?'<img src="'+src+'">':'<div style="height:80px;border-radius:10px;background:#f3f4f6;margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px">Chưa có ảnh</div>')+'<div class="name">'+esc(svc)+(isHidden?' <span class="badge b-cancelled">Đang ẩn</span>':'')+'</div>'+needSummary(svc)+'<label class="up-btn">📤 Đổi ảnh<input type="file" accept="image/*" onchange="uploadAvatar(this,'+jsStr(svc)+')"></label><button class="up-btn" style="margin-top:6px;color:var(--cyan);border-color:rgba(34,211,238,.4)" onclick="openFieldsModal('+jsStr(svc)+')">⚙️ Thông tin cần nhập</button><button class="up-btn" style="margin-top:6px;color:var(--amber,#fbbf24);border-color:rgba(251,191,36,.4)" onclick="renameService('+jsStr(svc)+')">✏️ Đổi tên dịch vụ</button>'+delBtn+'</div>';
  }).join('');
  el.innerHTML='<h2>Dịch vụ &amp; Giá</h2>'+
   '<div class="svc-card"><h3>➕ Thêm dịch vụ / gói mới</h3><div class="svc-form">'+
@@ -1125,6 +1125,38 @@ function paintStats(){
   '<div class="svc-card"><h3>📊 Doanh thu theo ngày ('+N+' ngày gần nhất)</h3>'+chart+'</div>'+
   '<div class="st-two"><div class="svc-card"><h3>🏆 Doanh thu theo dịch vụ</h3><div class="table-wrap"><table class="st-t"><tr><th>Dịch vụ</th><th>Đơn</th><th>Hoàn thành</th><th>Hủy</th><th>Doanh thu</th></tr>'+svT+'</table></div></div>'+
   '<div class="svc-card"><h3>👑 Top khách chi tiêu</h3><div class="table-wrap"><table class="st-t"><tr><th>#</th><th>Khách</th><th>Đơn</th><th>Chi tiêu</th></tr>'+cuT+'</table></div></div></div>'
+}
+
+async function renameService(old){
+ if(svcBusy)return;
+ const allNames=new Set([...Object.keys(svcCatalog||{}),...svcRowsCache.map(r=>r.service)]);
+ if(accStockRows.some(x=>x.service_name===old))return alert('Dịch vụ "'+old+'" đang có kho acc nên không đổi tên được (kho acc gắn theo tên). Hãy tạo dịch vụ mới rồi nhập lại kho.');
+ let nw=prompt('Đổi tên dịch vụ "'+old+'" thành:',old);
+ if(nw===null)return;nw=nw.trim().replace(/\s+/g,' ');
+ if(!nw||nw===old)return;
+ if(nw.length>80)return alert('Tên tối đa 80 ký tự');
+ if([...allNames].some(n=>n.toLowerCase()===nw.toLowerCase()))return alert('Đã có dịch vụ tên "'+nw+'". Chọn tên khác.');
+ const rows=svcRowsCache.filter(r=>r.service===old);
+ const hard=!!(svcCatalog[old]&&svcCatalog[old].length);
+ if(!confirm('Đổi tên "'+old+'" → "'+nw+'"?\n\n• Chuyển '+rows.length+' gói (giữ nguyên giá), ảnh, loại, lưu ý và thông tin khách cần nhập sang tên mới.\n• Dịch vụ cũ sẽ '+(hard?'bị ẩn':'bị xoá')+'.\n• Đơn cũ của khách vẫn hiện tên cũ trong lịch sử.'))return;
+ svcBusy=true;
+ try{
+  for(const r of rows)await rpc('admin_set_service_price',{p_service:nw,p_package:r.package,p_price:r.price,p_new:true});
+  let av='';
+  try{const a=await api('shop_custom_avatars?service_name=eq.'+encodeURIComponent(old)+'&select=avatar_data');av=(a&&a[0]&&a[0].avatar_data)||''}catch(_){}
+  if(!av)av=svcAvatars[old]||'';
+  if(av)await rpc('admin_set_avatar',{p_service:nw,p_avatar:av});
+  if(svcTypesOn)await saveServiceType(nw,typeFor(old));
+  if(svcFieldsOn&&svcFields[old])await saveServiceFields(nw,svcFields[old]);
+  if(svcNotesOn&&svcNotes[old])await saveServiceNote(nw,svcNotes[old]);
+  await rpc(hard?'admin_hide_service':'admin_delete_custom_service',{p_service:old});
+  svcBusy=false;
+  await loadServiceMgmt();
+  alert('✅ Đã đổi tên thành "'+nw+'".');
+ }catch(e){
+  svcBusy=false;await loadServiceMgmt();
+  alert('❌ Đổi tên dở dang: '+(e&&e.message||e)+'\n\nDịch vụ cũ vẫn giữ nguyên. Nếu đã xuất hiện dịch vụ "'+nw+'" thì xoá nó đi rồi thử lại.');
+ }
 }
 async function addNewPackage(){
  if(svcBusy)return;
